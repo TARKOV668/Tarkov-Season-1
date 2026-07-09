@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>角色特質選擇器</title>
+<style>
+  :root {
+    --bg-page: #0f1115;
+    --surface-1: #1a1d24;
+    --bg-success: #1e3a2a;
+    --border-success: #3fae6a;
+    --text-success: #7fe0a5;
+    --bg-danger: #3a1e22;
+    --border-danger: #c9414f;
+    --text-danger: #f28f97;
+    --text-primary: #e8e9ec;
+    --text-secondary: #9aa0ab;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+  .font-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .font-bar label { font-size: 13px; color: var(--text-secondary); }
+  .font-bar select, .font-bar input {
+    font-size: 13px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--text-secondary);
+    background: var(--surface-1);
+    color: var(--text-primary);
+  }
+  .font-bar input {
+    min-width: 180px;
+    display: none;
+  }
+  .font-bar input.show { display: inline-block; }
+  .summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: var(--surface-1);
+    border-radius: var(--radius);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .summary-bar .label { font-size: 13px; color: var(--text-secondary); }
+  .summary-bar .total { font-size: 18px; font-weight: 600; }
+  .section-title { font-size: 13px; color: var(--text-secondary); margin: 0 0 8px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .card {
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+  }
+  .card.pos { background: var(--bg-success); }
+  .card.neg { background: var(--bg-danger); }
+  .card.pos .name, .card.pos .value, .card.pos .desc { color: var(--text-success); }
+  .card.neg .name, .card.neg .value, .card.neg .desc { color: var(--text-danger); }
+  .card.selected.pos { border-color: var(--border-success); }
+  .card.selected.neg { border-color: var(--border-danger); }
+  .card.blocked { opacity: 0.35; cursor: not-allowed; }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+  }
+  .name { font-size: 13px; font-weight: 500; }
+  .value { font-size: 13px; font-weight: 600; }
+  .desc { font-size: 11px; opacity: 0.85; line-height: 1.4; }
+  .lock { font-size: 11px; margin-left: 4px; }
+  button#resetBtn {
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--text-secondary);
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  button#resetBtn:hover { background: var(--surface-1); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>角色特質選擇器</h1>
+
+  <div class="font-bar">
+    <label for="fontSelect">字型</label>
+    <select id="fontSelect">
+      <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif">系統預設</option>
+      <option value="'Noto Sans TC', sans-serif">Noto Sans TC(思源黑體)</option>
+      <option value="'Noto Serif TC', serif">Noto Serif TC(思源宋體)</option>
+      <option value="'Microsoft JhengHei', sans-serif">微軟正黑體</option>
+      <option value="'PMingLiU', serif">新細明體</option>
+      <option value="Georgia, serif">Georgia</option>
+      <option value="'Courier New', monospace">Courier New(等寬)</option>
+      <option value="custom">自訂字型名稱...</option>
+    </select>
+    <input type="text" id="customFontInput" placeholder="輸入字型名稱,例如 Cubic 11" />
+  </div>
+
+  <div class="summary-bar">
+    <div class="label">已選特質數 <span id="count">0</span></div>
+    <div class="total">總點數 <span id="total">0</span></div>
+  </div>
+
+  <div class="section-title">正面特質(消耗點數)</div>
+  <div id="posGrid" class="grid"></div>
+
+  <div class="section-title">負面特質(增加點數)</div>
+  <div id="negGrid" class="grid"></div>
+
+  <button id="resetBtn">重置選擇</button>
+</div>
+
+<script>
+const positives = [
+  {n:'馬拉松跑者', v:-3, d:'手腳耐力消耗降低15%'},
+  {n:'保險箱神偷', v:-6, d:'使用機械鑰匙時，有 20% 機率不消耗耐久。'},
+  {n:'叢林之子', v:-5, d:'在植被中移動時：產生噪音減少 50%移動減速降低 50%'},
+  {n:'果汁時間', v:-2, d:'飲用果汁類飲料後，可獲得 60 秒止痛效果。'},
+  {n:'水手鄉愁', v:-2, d:'食用魚罐頭會獲得 每秒2點生命恢復持續 10秒。'},
+  {n:'年輕人', v:-3, d:'能量消耗降低 20%手臂、腿部耐力增加 10'},
+  {n:'街頭稅', v:-1, d:'每週會有Scav繳保護費給你'},
+  {n:'塔科夫神射手', v:-3, d:'栓動步槍技能升級速度增加 100%栓動步槍技能起始等級 Lv.10'},
+  {n:'節食', v:-1, d:'所有食物、飲料消耗量降低 50%。'},
+  {n:'大力士', v:-3, d:'力量、耐力技能起始等級 Lv.15。'},
+  {n:'短跑健將', v:-2, d:'奔跑速度提高 5%。'},
+  {n:'血栓症', v:-2, d:'流血機率降低25%'},
+  {n:'飲水過少症', v:-2, d:'水分消耗降低15%'},
+  {n:'大胃王', v:-2, d:'能量消耗降低15%'},
+  {n:'強健骨骼', v:-3, d:'四肢骨折機率降低 15%跌落傷害降低 15%'},
+  {n:'平均值', v:-10, d:'所有技能起始等級25但無法再提升(製作除外)'},
+  {n:'Kappa協議', v:-21, d:'立即獲得kappa安全箱'},
+];
+
+const negatives = [
+  {n:'血友病', v:2, d:'流血機率增加25%'},
+  {n:'骨質疏鬆', v:3, d:'四肢骨折機率增加 15%跌落傷害增加 15%'},
+  {n:'精疲力竭', v:4, d:'手腳耐力恢復變慢15%,耐力上限降低10'},
+  {n:'噢!!好痛!!', v:2, d:'醫療用品消耗增加25%'},
+  {n:'無能者', v:4, d:'技能升級變慢25%(栓動步槍除外),等級上限30(製作除外)'},
+  {n:'多渴症', v:1, d:'水分消耗加快15%'},
+  {n:'慢性疲勞症候群', v:1, d:'能量消耗加快15%'},
+  {n:'人格真空', v:2, d:'魅力技能無法提升,商人物品貴20%'},
+  {n:'傑奇醫生', v:1, d:'一旦獲得新傷口狀態，在本場戰局結束前都無法移除。'},
+  {n:'過敏', v:3, d:'角色對隨機兩種食品或醫療物品過敏。'},
+  {n:'損壞的安全箱', v:4, d:'安全箱只能放現金鑰匙狗牌特殊裝備與部分容器'},
+  {n:'無跳蚤市場', v:6, d:'無法在跳蚤市場與玩家交易'},
+  {n:'第三條腿', v:1, d:'移動速度降低1%,治療師處購物便宜5%'},
+];
+
+const conflicts = {
+  pos11: ['neg0'],
+  neg0: ['pos11'],
+  pos14: ['neg1'],
+  neg1: ['pos14'],
+  pos12: ['neg5'],
+  neg5: ['pos12'],
+  pos13: ['neg6'],
+  neg6: ['pos13'],
+  pos0: ['neg2'],
+  neg2: ['pos0'],
+  pos15: ['neg4'],
+  neg4: ['pos15'],
+};
+
+let selected = {};
+
+function isBlocked(key){
+  const list = conflicts[key];
+  if(!list) return false;
+  return list.some(k => selected[k]);
+}
+
+function render(){
+  const posGrid = document.getElementById('posGrid');
+  const negGrid = document.getElementById('negGrid');
+  posGrid.innerHTML = '';
+  negGrid.innerHTML = '';
+  let total = 0, count = 0;
+
+  function makeCard(item, idx, group){
+    const key = group + idx;
+    const isOn = !!selected[key];
+    const blocked = !isOn && isBlocked(key);
+    if(isOn){ total += item.v; count++; }
+
+    const card = document.createElement('div');
+    card.className = 'card ' + group + (isOn ? ' selected' : '') + (blocked ? ' blocked' : '');
+
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="name">${item.n}${blocked ? '<span class="lock">🔒</span>' : ''}</span>
+        <span class="value">${item.v > 0 ? '+' + item.v : item.v}</span>
+      </div>
+      <div class="desc">${item.d}</div>
+    `;
+    if(!blocked){
+      card.addEventListener('click', ()=>{
+        selected[key] = !selected[key];
+        render();
+      });
+    }
+    return card;
+  }
+
+  positives.forEach((item, idx) => posGrid.appendChild(makeCard(item, idx, 'pos')));
+  negatives.forEach((item, idx) => negGrid.appendChild(makeCard(item, idx, 'neg')));
+
+  document.getElementById('total').textContent = total;
+  document.getElementById('count').textContent = count;
+}
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  selected = {};
+  render();
+});
+
+const fontSelect = document.getElementById('fontSelect');
+const customFontInput = document.getElementById('customFontInput');
+
+function applyFont(value){
+  document.body.style.fontFamily = value;
+}
+
+fontSelect.addEventListener('change', ()=>{
+  if(fontSelect.value === 'custom'){
+    customFontInput.classList.add('show');
+    if(customFontInput.value.trim()){
+      applyFont(`'${customFontInput.value.trim()}', sans-serif`);
+    }
+  } else {
+    customFontInput.classList.remove('show');
+    applyFont(fontSelect.value);
+  }
+});
+
+customFontInput.addEventListener('input', ()=>{
+  const name = customFontInput.value.trim();
+  if(name){
+    applyFont(`'${name}', sans-serif`);
+  }
+});
+
+render();
+</script>
+</body>
+</html>
